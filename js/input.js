@@ -26,6 +26,7 @@ function emptyCtrl() {
     mx: 0, my: 0, sprint: false,
     shootHeld: false, shootPressed: false, shootReleased: false,
     passPressed: false, lobPressed: false, swPressed: false,
+    passHeld: false, passReleased: false, lobHeld: false, lobReleased: false,
   };
 }
 
@@ -139,6 +140,10 @@ export class Input {
       c.shootReleased = (!held.shoot && (prev.shoot || tap.shoot));
       c.passPressed = (held.pass && !prev.pass) || tap.pass;
       c.lobPressed = (held.lob && !prev.lob) || tap.lob;
+      c.passHeld = held.pass;
+      c.passReleased = !held.pass && (prev.pass || tap.pass);
+      c.lobHeld = held.lob;
+      c.lobReleased = !held.lob && (prev.lob || tap.lob);
       c.swPressed = (held.sw && !prev.sw) || tap.sw;
       this.prev[i] = held;
       tt.clear();

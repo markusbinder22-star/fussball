@@ -3,6 +3,14 @@ import * as THREE from '../vendor/three.module.min.js';
 
 export const BALL_VIS_R = 0.17; // leicht vergrößert, damit der Ball gut sichtbar ist
 
+const SKIN = [0xf1c8a0, 0xe0ac7e, 0xc68642, 0x8d5524, 0xffdbac, 0xa86b3c, 0x6b4226];
+const HAIR = [0x1b1209, 0x3b2a1e, 0x6a4423, 0xc9a15b, 0x111111, 0x8a3c1a];
+const BOOTS = [0x111111, 0xffffff, 0xff3d00, 0x00b8ff, 0xffd600, 0x111111, 0x39ff14];
+const darker = (c) => {
+  const f = (v) => Math.round(v * 0.7);
+  return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
+};
+
 export class World {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -23,19 +31,28 @@ export class World {
     this.scene.add(this.dyn);
 
     this.geo = {
-      leg: new THREE.BoxGeometry(0.15, 0.62, 0.15).translate(0, -0.31, 0),
-      arm: new THREE.BoxGeometry(0.11, 0.55, 0.11).translate(0, -0.27, 0),
-      shorts: new THREE.CylinderGeometry(0.27, 0.27, 0.3, 10),
-      torso: new THREE.CylinderGeometry(0.25, 0.3, 0.62, 10),
-      head: new THREE.SphereGeometry(0.16, 12, 10),
-      hair: new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2),
+      thigh: new THREE.CylinderGeometry(0.085, 0.07, 0.32, 8).translate(0, -0.16, 0),
+      sock: new THREE.CylinderGeometry(0.068, 0.052, 0.36, 8).translate(0, -0.48, 0),
+      boot: new THREE.BoxGeometry(0.25, 0.085, 0.11),
+      shorts: new THREE.CylinderGeometry(0.235, 0.27, 0.28, 12),
+      torso: new THREE.CylinderGeometry(0.28, 0.23, 0.6, 14),
+      collar: new THREE.CylinderGeometry(0.085, 0.1, 0.04, 12),
+      neck: new THREE.CylinderGeometry(0.055, 0.062, 0.12, 8),
+      head: new THREE.SphereGeometry(0.125, 14, 12),
+      hair: new THREE.SphereGeometry(0.133, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1),
+      eye: new THREE.SphereGeometry(0.016, 6, 4),
+      number: new THREE.PlaneGeometry(0.24, 0.24),
+      sleeve: new THREE.CylinderGeometry(0.072, 0.064, 0.22, 8).translate(0, -0.11, 0),
+      forearm: new THREE.CylinderGeometry(0.054, 0.044, 0.3, 8).translate(0, -0.36, 0),
+      hand: new THREE.SphereGeometry(0.052, 8, 6),
+      glove: new THREE.BoxGeometry(0.1, 0.14, 0.13),
       shadow: new THREE.CircleGeometry(0.45, 16).rotateX(-Math.PI / 2),
       ball: new THREE.SphereGeometry(BALL_VIS_R, 18, 14),
       cone: new THREE.ConeGeometry(0.22, 0.55, 12).translate(0, 0.275, 0),
     };
     this.mat = {
-      skin: new THREE.MeshLambertMaterial({ color: 0xe0ac7e }),
-      hair: new THREE.MeshLambertMaterial({ color: 0x3b2a1e }),
+      eye: new THREE.MeshBasicMaterial({ color: 0x1a1a1a }),
+      glove: new THREE.MeshLambertMaterial({ color: 0xc6ff3d }),
       shadow: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }),
       cone: new THREE.MeshLambertMaterial({ color: 0xff7a1a }),
       coneDone: new THREE.MeshLambertMaterial({ color: 0x31c75a }),
@@ -248,44 +265,111 @@ export class World {
   }
 
   // ---------- Figuren ----------
-  makePlayer(shirt, shorts, socks) {
+  // Trikot-Material (einfarbig, gestreift oder kariert), pro Team einmal angelegt
+  kitMat(kit) {
+    const key = `kit-${kit.shirt}-${kit.pattern}-${kit.color2}`;
+    if (this.teamMats.has(key)) return this.teamMats.get(key);
+    let m;
+    if (!kit.pattern) m = new THREE.MeshLambertMaterial({ color: kit.shirt });
+    else {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const g = cv.getContext('2d');
+      const a = '#' + kit.shirt.toString(16).padStart(6, '0');
+      const b = '#' + kit.color2.toString(16).padStart(6, '0');
+      g.fillStyle = a; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = b;
+      if (kit.pattern === 'stripes') for (let i = 0; i < 8; i += 2) g.fillRect(i * 8, 0, 8, 64);
+      else for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) g.fillRect(x * 4, y * 8, 4, 8);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      m = new THREE.MeshLambertMaterial({ map: tex });
+    }
+    this.teamMats.set(key, m);
+    return m;
+  }
+
+  numberMat(n, color) {
+    const key = `num-${n}-${color}`;
+    if (this.teamMats.has(key)) return this.teamMats.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const g = cv.getContext('2d');
+    g.font = 'bold 44px system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    g.fillText(String(n), 32, 35);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    this.teamMats.set(key, m);
+    return m;
+  }
+
+  // kit: { shirt, shorts, socks, trim, pattern, color2 }; o: { gk, gkColor, number, seed }
+  makePlayer(kit, o = {}) {
+    const G = this.geo;
+    const seed = o.seed || 0;
+    const skin = this.matFor(SKIN[seed % SKIN.length]);
+    const hairMat = this.matFor(HAIR[(seed * 7 + 3) % HAIR.length]);
+    const gk = !!o.gk;
+    const shirtMat = gk ? this.matFor(o.gkColor) : this.kitMat(kit);
+    const sleeveMat = gk ? shirtMat : this.matFor(kit.shirt);
+    const shortsMat = this.matFor(gk ? darker(o.gkColor) : kit.shorts);
+    const socksMat = this.matFor(gk ? o.gkColor : kit.socks);
+    const trimMat = this.matFor(gk ? 0x111111 : kit.trim);
+    const bootMat = this.matFor(BOOTS[(seed * 5 + 1) % BOOTS.length]);
+
     const grp = new THREE.Group();
     grp.rotation.order = 'YXZ';
     const body = new THREE.Group();
     grp.add(body);
+    const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+
+    // Beine: Oberschenkel, Stutzen, Schuh
     const legs = [];
-    for (const z of [-0.12, 0.12]) {
+    for (const z of [-0.11, 0.11]) {
       const hip = new THREE.Group();
-      hip.position.set(0, 0.7, z);
-      hip.add(new THREE.Mesh(this.geo.leg, this.matFor(socks)));
+      hip.position.set(0, 0.74, z);
+      add(hip, G.thigh, skin, 0, 0, 0);
+      add(hip, G.sock, socksMat, 0, 0, 0);
+      add(hip, G.boot, bootMat, 0.045, -0.7, 0);
       body.add(hip);
       legs.push(hip);
     }
-    const sh = new THREE.Mesh(this.geo.shorts, this.matFor(shorts));
-    sh.position.y = 0.82;
-    body.add(sh);
-    const torso = new THREE.Mesh(this.geo.torso, this.matFor(shirt));
-    torso.position.y = 1.27;
-    body.add(torso);
-    const arms = [];
-    for (const z of [-0.34, 0.34]) {
+    add(body, G.shorts, shortsMat, 0, 0.8, 0);
+    const torso = add(body, G.torso, shirtMat, 0, 1.21, 0);
+    torso.scale.x = 0.72;
+    add(body, G.collar, trimMat, 0, 1.5, 0);
+    add(body, G.neck, skin, 0, 1.56, 0);
+    const head = add(body, G.head, skin, 0, 1.71, 0);
+    head.scale.set(1, 1.12, 0.95);
+    if ((seed % 6) !== 5) add(body, G.hair, hairMat, -0.01, 1.735, 0);
+    for (const z of [-0.045, 0.045]) add(body, G.eye, this.mat.eye, 0.112, 1.73, z);
+    // Rückennummer
+    if (o.number) {
+      const num = new THREE.Mesh(G.number, this.numberMat(o.number, gk ? 0x111111 : kit.trim));
+      num.position.set(-0.2, 1.27, 0);
+      num.rotation.y = -Math.PI / 2;
+      body.add(num);
+    }
+    // Arme: Ärmel, Unterarm, Hand bzw. Torwarthandschuh
+    const arms = [], hands = [];
+    for (const z of [-0.3, 0.3]) {
       const sho = new THREE.Group();
-      sho.position.set(0, 1.52, z);
-      sho.add(new THREE.Mesh(this.geo.arm, this.matFor(shirt)));
+      sho.position.set(0, 1.46, z);
+      add(sho, G.sleeve, sleeveMat, 0, 0, 0);
+      add(sho, G.forearm, gk ? sleeveMat : skin, 0, 0, 0);
+      hands.push(add(sho, gk ? G.glove : G.hand, gk ? this.mat.glove : skin, 0, -0.55, 0));
       body.add(sho);
       arms.push(sho);
     }
-    const head = new THREE.Mesh(this.geo.head, this.mat.skin);
-    head.position.y = 1.74;
-    body.add(head);
-    const hair = new THREE.Mesh(this.geo.hair, this.mat.hair);
-    hair.position.y = 1.76;
-    body.add(hair);
-    const shadow = new THREE.Mesh(this.geo.shadow, this.mat.shadow);
+    const shadow = new THREE.Mesh(G.shadow, this.mat.shadow);
     shadow.position.y = 0.02;
     grp.add(shadow);
     this.dyn.add(grp);
-    return { group: grp, body, legs, arms, shadow };
+    return { group: grp, body, legs, arms, hands, shadow };
   }
 
   makeBall() {
