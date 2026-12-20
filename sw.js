@@ -1,6 +1,6 @@
 // Service Worker: speichert alle Spieldateien, damit das Spiel auch offline startet.
 // Bei jeder neuen Version die Nummer erhöhen, dann holen sich Handys die neuen Dateien.
-const CACHE = 'bolzplatz-v2';
+const CACHE = 'bolzplatz-v3';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/main.js', './js/game.js', './js/world.js', './js/input.js', './js/audio.js', './js/teams.js',
