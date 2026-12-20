@@ -47,9 +47,9 @@ let bannerTimer = null;
 const ui = {
   onStart(g) {
     const isMatch = g.cfg.mode === 'match';
-    $('#score').classList.toggle('hidden', !isMatch || g.cfg.demo);
+    $('#score').classList.toggle('hidden', !isMatch || !!g.cfg.demo);
     $('#trainInfo').classList.toggle('hidden', isMatch);
-    $('#mini').classList.toggle('hidden', !isMatch || g.cfg.demo);
+    $('#mini').classList.toggle('hidden', !isMatch || !!g.cfg.demo);
     $('#power').classList.toggle('one', g.humans.length < 2);
     TEAMS.forEach((t, i) => { const el = $(`#score .t${i}`); el.textContent = t.short; el.style.color = t.css; });
     this.miniCtx = $('#mini').getContext('2d');
