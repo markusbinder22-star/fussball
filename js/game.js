@@ -22,9 +22,12 @@ const wrapAng = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.
 export const HUMAN_COLORS = [0xffe14d, 0x4de1ff];
 
 const DIFF = {
-  leicht: { speed: 0.84, tackle: 0.25, shootErr: 0.16, save: 0.55, steal: 0.45, shootRange: 0.8 },
-  mittel: { speed: 0.95, tackle: 0.4, shootErr: 0.11, save: 0.7, steal: 0.85, shootRange: 1 },
-  schwer: { speed: 1.04, tackle: 0.55, shootErr: 0.065, save: 0.8, steal: 1.25, shootRange: 1.1 },
+  // speed: Laufen, tackle: Erfolg Grätsche, tackleCd: Pause zwischen Grätschen, shootErr: Ungenauigkeit Schuss,
+  // save: Torwart, steal: Ball abluchsen, shootRange: Schussdistanz, passErr: Ungenauigkeit Pass,
+  // react: Bedenkzeit am Ball, dodge: Ausweichen beim Dribbeln
+  leicht: { speed: 0.76, tackle: 0.18, tackleCd: 2.4, shootErr: 0.3, save: 0.45, steal: 0.25, shootRange: 0.7, passErr: 0.22, react: 1.8, dodge: 0.45 },
+  mittel: { speed: 0.92, tackle: 0.35, tackleCd: 1.5, shootErr: 0.15, save: 0.65, steal: 0.7, shootRange: 1, passErr: 0.08, react: 1.25, dodge: 0.8 },
+  schwer: { speed: 1.04, tackle: 0.55, tackleCd: 1.1, shootErr: 0.07, save: 0.8, steal: 1.25, shootRange: 1.1, passErr: 0, react: 1, dodge: 1 },
 };
 
 // Anzahl Spieler pro Reihe (Abwehr, Mittelfeld, Sturm) je Anzahl Feldspieler
@@ -494,7 +497,7 @@ export class Game {
   }
 
   tackle(p, o, chance) {
-    p.tackleCd = 1.1;
+    p.tackleCd = p.human ? 1.1 : this.diff[p.team].tackleCd;
     const lunge = new V3(o.pos.x - p.pos.x, 0, o.pos.z - p.pos.z).normalize();
     p.vel.addScaledVector(lunge, 4);
     p.face = Math.atan2(lunge.z, lunge.x);
@@ -875,13 +878,13 @@ export class Game {
     p.aiT -= dt;
     const range = Math.min(29, 12 + d.L * 0.16) * diff.shootRange;
     if (p.aiT <= 0) {
-      p.aiT = rand(0.25, 0.5);
+      p.aiT = rand(0.25, 0.5) * diff.react;
       if (dg < range && Math.abs(p.pos.z) < d.goalW / 2 + dg * 0.9 && Math.random() < 0.8) {
         const k = this.players.find((x) => x.gk && x.team !== p.team);
         const side = (k ? (k.pos.z > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1)) * (Math.random() < 0.75 ? 1 : -1);
         const tz = side * (d.goalW / 2 - 0.55) * rand(0.55, 1) + rand(-1, 1) * dg * diff.shootErr;
         const power = clamp(0.3 + dg / 40 + rand(-0.1, 0.15), 0.35, 0.95);
-        const ht = (0.25 + 2.9 * Math.pow(power, 1.6)) * (d.goalH / 2.44) * rand(0.4, 0.95);
+        const ht = (0.25 + 2.9 * Math.pow(power, 1.6)) * (d.goalH / 2.44) * rand(0.4, 0.95 + diff.shootErr * 2);
         this.shootAt(p, gx, tz, ht, 14 + 19 * power);
         return;
       }
@@ -893,6 +896,12 @@ export class Game {
           const dq = new V3(q.pos.x - p.pos.x, 0, q.pos.z - p.pos.z).normalize();
           if (this.laneBlocked(p.pos, q.pos, p.team) || dist > 28) this.lob(p, dq, null, q);
           else this.pass(p, dq, null, q);
+          if (diff.passErr) {
+            // ungenaue Pässe auf niedriger Stufe
+            const v = rotY(b.vel, rand(-1, 1) * diff.passErr);
+            b.vel.x = v.x; b.vel.z = v.z;
+            if (Math.random() < diff.passErr) b.intended = null;
+          }
           return;
         }
       }
@@ -905,7 +914,7 @@ export class Game {
       if (dist > 7 || dist < 0.01) continue;
       const ahead = (rx * steer.x + rz * steer.z) / dist;
       if (ahead < -0.2) continue;
-      const w = ((7 - dist) / 7) * 1.4;
+      const w = ((7 - dist) / 7) * 1.4 * diff.dodge;
       // seitlich ausweichen
       const side = Math.sign(rx * steer.z - rz * steer.x) || 1;
       const px = steer.z * side, pz = -steer.x * side;

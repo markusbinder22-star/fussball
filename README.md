@@ -28,4 +28,4 @@ Die Dateien müssen über einen Webserver laufen (wegen JavaScript-Modulen), z. 
 - `sw.js`, `manifest.webmanifest`, `icons/` – App-Installation und Offline-Betrieb
 - `vendor/three.module.min.js` – Three.js r170 (MIT-Lizenz, siehe `vendor/three-LICENSE.txt`)
 
-Nach Änderungen an Dateien in `sw.js` die Versionsnummer (`bolzplatz-v3`) erhöhen.
+Nach Änderungen an Dateien in `sw.js` die Versionsnummer (`bolzplatz-v4`) erhöhen.
